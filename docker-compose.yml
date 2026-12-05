@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: lattice-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lattice
+      POSTGRES_PASSWORD: lattice_dev_password
+      POSTGRES_DB: lattice
+    ports:
+      - "5432:5432"
+    volumes:
+      - lattice_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lattice -d lattice"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: lattice-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass lattice_redis_dev
+    ports:
+      - "6379:6379"
+    volumes:
+      - lattice_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "lattice_redis_dev", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  lattice_postgres_data:
+  lattice_redis_data:
