@@ -18,7 +18,7 @@ async function bootstrap(): Promise<void> {
       logger.info(`server running on port ${PORT}`);
     });
   } catch (error) {
-    logger.error(PORT, "Error during server startup:", error);
+    logger.error(error, "Error during server startup:");
     await Promise.allSettled([disconnectDatabase(), disconnectRedis()]);
     process.exit(1);
   }

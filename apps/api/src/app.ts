@@ -2,6 +2,7 @@ import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
+import indexRouter from "./routes/index.route";
 
 const app: Express = express();
 
@@ -21,5 +22,6 @@ app.get("/health", (_req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+app.use("/api/v2", indexRouter);
 
 export default app;
