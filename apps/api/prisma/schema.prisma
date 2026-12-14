@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -6,4 +5,176 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+// Authentication
+
+model User {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions            Session[]
+  accounts            Account[]
+  providerConnections ProviderConnection[]
+  apiKeys             LatticeApiKey[]
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+// Global Provider Catalog
+
+model CommonProvider {
+  id          String @id @default(cuid())
+  slug        String @unique
+  name        String
+  baseUrl     String
+  description String
+  models      Json
+
+  connections ProviderConnection[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// User Provider Connections
+
+model ProviderConnection {
+  id               String @id @default(cuid())
+  userId           String
+  commonProviderId String
+
+  name          String?
+  customBaseUrl String?
+  enabled       Boolean @default(true)
+  status        String  @default("active")
+
+  lastValidatedAt DateTime?
+  lastError       String?
+
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  commonProvider CommonProvider    @relation(fields: [commonProviderId], references: [id], onDelete: Cascade)
+  accounts       ProviderAccount[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, commonProviderId])
+  @@index([userId])
+  @@index([commonProviderId])
+  @@index([userId, status])
+}
+
+// User Provider Accounts
+
+model ProviderAccount {
+  id                   String @id @default(cuid())
+  providerConnectionId String
+
+  name            String?
+  encryptedApiKey String
+  enabled         Boolean @default(true)
+  status          String  @default("untested")
+
+  lastValidatedAt DateTime?
+  lastError       String?
+
+  providerConnection ProviderConnection @relation(fields: [providerConnectionId], references: [id], onDelete: Cascade)
+  models             ProviderModel[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([providerConnectionId])
+  @@index([providerConnectionId, enabled])
+}
+
+// Account-specific Provider Models
+
+model ProviderModel {
+  id                String @id @default(cuid())
+  providerAccountId String
+
+  externalId    String
+  displayName   String?
+  enabled       Boolean @default(true)
+  contextWindow Int?
+  metadata      Json?
+
+  syncedAt  DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  providerAccount ProviderAccount @relation(fields: [providerAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([providerAccountId, externalId])
+  @@index([providerAccountId, enabled])
+}
+
+// Lattice API Keys
+
+model LatticeApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String
+  keyPrefix  String
+  keyHash    String    @unique
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
